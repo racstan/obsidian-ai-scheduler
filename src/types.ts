@@ -229,6 +229,10 @@ export interface AISettings {
 	dashboardLocation: 'modal' | 'sidebar';
 	/** Approval mode: changes tasks would make to notes that already exist wait for the user's approval. */
 	approvalMode: boolean;
+	/** Copilot backend: send tasks in Copilot Plus mode (needs a Plus licence), so links in a task are fetched. */
+	copilotPlus: boolean;
+	/** Copilot Plus: fetch YouTube transcripts for notes in a task's context before the task runs. */
+	copilotYoutubeTranscripts: boolean;
 	/** Unsent AI requests ("Ask AI to plan", "Update task with AI"), by form. */
 	drafts: Record<string, AIDraft>;
 	/** How many days ahead the "AI Scheduler" calendars in Google and Outlook show. */

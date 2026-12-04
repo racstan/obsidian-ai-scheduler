@@ -138,6 +138,27 @@ export class AssistantSettingTab extends PluginSettingTab {
 				cls: 'ai-scheduler-hint',
 				text: 'Copilot uses the active model and provider set in its own settings.',
 			});
+			new Setting(containerEl)
+				.setName('Send tasks in plus mode')
+				.setDesc('Needs a Copilot plus licence. Lets Copilot fetch the web pages and YouTube videos linked in a task. Off by default.')
+				.addToggle(toggle => toggle.setValue(this.plugin.settings.copilotPlus).onChange(value => {
+					void (async () => {
+						this.plugin.settings.copilotPlus = value;
+						await this.plugin.saveState();
+						this.renderSettings();
+					})();
+				}));
+			if (this.plugin.settings.copilotPlus) {
+				new Setting(containerEl)
+					.setName('Fetch YouTube transcripts for notes in a task')
+					.setDesc('Before a task runs, notes in its context whose url property is a YouTube link get the video transcript added as a folded callout (through approval when ask-before-changing is on). Videos without captions are marked transcript: unavailable. Up to 10 per run.')
+					.addToggle(toggle => toggle.setValue(this.plugin.settings.copilotYoutubeTranscripts).onChange(value => {
+						void (async () => {
+							this.plugin.settings.copilotYoutubeTranscripts = value;
+							await this.plugin.saveState();
+						})();
+					}));
+			}
 		} else if (isClaudianBackend(mode)) {
 			this.renderBackendStatus(containerEl);
 			const name = BACKEND_INFO[mode].name;

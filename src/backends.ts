@@ -10,6 +10,7 @@
 import { App, Platform, TFile, TFolder } from 'obsidian';
 import { AISettings, BACKEND_INFO, ClaudianBackend, Job, isClaudianBackend } from './types';
 import { JobContext } from './context';
+import { CopilotYoutubeSource, linksIn, youtubeContextNote, youtubeLinksIn } from './youtube';
 import { contentFromMessage, errorText, isPeriodicReviewJob, sleep, withTimeout } from './util';
 
 export const AGENT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -184,6 +185,10 @@ export interface CopilotChatManager {
 		flag2?: boolean,
 	) => Promise<string | number>;
 	getLLMMessage?: (messageId: string | number) => unknown;
+	/** Copilot 4.x: chatUIState wraps the chat manager. */
+	chatManager?: CopilotChatManager;
+	/** Copilot's context manager; its `mention` helper fetches YouTube transcripts (Plus). */
+	contextManager?: { mention?: { processYoutubeUrl?: (url: string) => Promise<{ transcript?: string; error?: string }> } };
 }
 
 export interface CopilotChainManager {
@@ -460,6 +465,17 @@ export function copilotChatApi(copilot: CopilotPlugin | null): CopilotChatManage
 	return null;
 }
 
+/** Copilot's YouTube transcript helper, or null when this Copilot version does not have it. */
+export function copilotYoutubeSource(host: BackendHost): CopilotYoutubeSource | null {
+	const copilot = getCopilotPlugin(host);
+	const api = copilotChatApi(copilot);
+	const manager = api?.contextManager ? api : api?.chatManager;
+	const mention = manager?.contextManager?.mention;
+	return mention && typeof mention.processYoutubeUrl === 'function'
+		? { processYoutubeUrl: url => mention.processYoutubeUrl!.call(mention, url) }
+		: null;
+}
+
 export async function sendToCopilot(host: BackendHost, prompt: string, context: JobContext | null = null, signal?: AbortSignal): Promise<string> {
 	const copilot = getCopilotPlugin(host);
 	const chatManager = copilotChatApi(copilot);
@@ -477,12 +493,16 @@ export async function sendToCopilot(host: BackendHost, prompt: string, context: 
 		.map(path => host.app.vault.getAbstractFileByPath(path))
 		.filter((file): file is TFolder => file instanceof TFolder)
 		.map(folder => folder.path);
+	// Plus mode (opt-in): Copilot fetches the links typed in the task. Otherwise a plain chain, no links.
+	const plus = host.settings.copilotPlus === true;
+	const urls = plus ? linksIn(prompt) : [];
+	const fullPrompt = plus ? prompt + youtubeContextNote(youtubeLinksIn(prompt)) : prompt;
 	// Checked before anything reaches the user's Copilot chat.
 	if (signal?.aborted) throw new Error('Cancelled by user.');
 	const messageId = await chatManager.sendMessage(
-		prompt,
-		{ notes, urls: [], folders, selectedTextContexts: [], webTabs: [] },
-		'llm_chain',
+		fullPrompt,
+		{ notes, urls, folders, selectedTextContexts: [], webTabs: [] },
+		plus ? 'copilot_plus' : 'llm_chain',
 		false,
 		false,
 	);

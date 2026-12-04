@@ -45,6 +45,7 @@ import { DailyNoteSettings, appendBlock, dailyNotePath, insertBlock, outputMode 
 import { executionPrompt, plannerPrompt, refinePrompt, reviewPrompt } from './prompts';
 import { getPathsContext, getVaultContextOptions, JobContext } from './context';
 import * as backends from './backends';
+import { HAS_TRANSCRIPT, UNAVAILABLE_MARK, appendTranscript, attachYoutubeTranscripts, markUnavailable, transcriptCallout, transcriptNote } from './youtube';
 import { extractJson, errorText, formatDate, formatDuration, isDisabledTask, isNightlyReviewJob, localDateKey, localTimestampKey, logActivityEntry, outputTitle, sendSystemNotification, sleep, validateJobSchema, buildTaskLogRow, TASK_LOG_HEADER } from './util';
 import { AssistantModal, DASHBOARD_VIEW_TYPE, SchedulerDashboardView } from './ui/AssistantModal';
 import { PlannerModal } from './ui/PlannerModal';
@@ -719,7 +720,7 @@ export class AISchedulerPlugin extends Plugin {
 			await this.saveState();
 			const context = this.getJobContext(job);
 			const instructions = await this.taskInstructions(job, variables);
-			const prompt = isReview
+			let prompt = isReview
 				? ''
 				// Follow-ups may not propose further follow-ups, which caps the chain at one level.
 				: executionPrompt(
@@ -729,6 +730,7 @@ export class AISchedulerPlugin extends Plugin {
 					context.paths,
 					job.source !== 'self-talk',
 				);
+			if (!isReview) prompt += await this.copilotTranscriptStep(job, context.paths);
 			if (watched) this.runWatches.add(watched);
 			const reply = isReview
 				? await this.runDailyReview(false, execution, 'periodic', previousRunAt, run.signal)
@@ -748,9 +750,11 @@ export class AISchedulerPlugin extends Plugin {
 			// Reviews write their own report in runDailyReview.
 			if (!isReview) {
 				// Approval mode: edits the AI proposes wait for approval; the rest is the result.
-				const { edits, rest } = this.settings.approvalMode ? extractEdits(reply) : { edits: [], rest: reply };
+				const { edits, appends, rest } = this.settings.approvalMode ? extractEdits(reply) : { edits: [], appends: [], rest: reply };
 				for (const proposed of edits) this.stageEdit(job, proposed.path, proposed.content);
-				const result = rest || (edits.length ? `The AI proposed ${edits.length} change(s) to existing notes; they are waiting for your approval.` : reply);
+				for (const proposed of appends) this.stageAppend(job, proposed.path, proposed.content, proposed.heading);
+				const proposedCount = edits.length + appends.length;
+				const result = rest || (proposedCount ? `The AI proposed ${proposedCount} change(s) to existing notes; they are waiting for your approval.` : reply);
 				await this.saveRunOutput(job, result, variables);
 			}
 			// Counted only once the output is saved: a failed save is a failed run.
@@ -1090,6 +1094,59 @@ export class AISchedulerPlugin extends Plugin {
 			return;
 		}
 		this.stageChange(job, { kind: 'edit', path, content });
+	}
+
+	/** An append the AI proposed (text for the end of a note or under a heading): queued when its path is safe. */
+	private stageAppend(job: Job, rawPath: string, content: string, heading?: string): void {
+		const path = editTargetPath(rawPath);
+		if (!path) {
+			this.logActivity('failed', `Task #${job.taskNumber}: ignored a proposed addition to "${rawPath}" (not a note path inside the vault)`, job.id);
+			return;
+		}
+		this.stageChange(job, { kind: 'append', path, content, ...(heading ? { heading } : {}) });
+	}
+
+	/**
+	 * Copilot Plus: fetches YouTube transcripts for notes in the task's context
+	 * before it runs. Returns text for the prompt saying what was handled. Never
+	 * throws: a problem here must not fail the task.
+	 */
+	private async copilotTranscriptStep(job: Job, contextPaths: string[]): Promise<string> {
+		if (this.settings.backendMode !== 'copilot' || !this.settings.copilotPlus || !this.settings.copilotYoutubeTranscripts) return '';
+		try {
+			const source = backends.copilotYoutubeSource(this);
+			if (!source) {
+				console.warn('[ai-scheduler] This Copilot version cannot fetch YouTube transcripts; skipped.');
+				return '';
+			}
+			const approval = this.settings.approvalMode;
+			const result = await attachYoutubeTranscripts(this.app, source, contextPaths, {
+				hasPending: path => approval && this.pendingChanges.some(change => change.path === path
+					&& (HAS_TRANSCRIPT.test(change.content) || UNAVAILABLE_MARK.test(change.content))),
+				addTranscript: async (file, transcript) => {
+					if (approval) {
+						this.stageChange(job, { kind: 'append', path: file.path, content: transcriptCallout(transcript).trim() });
+						return;
+					}
+					this.markSelfWrite(file.path);
+					await this.app.vault.process(file, note => appendTranscript(note, transcript));
+				},
+				markUnavailable: async file => {
+					if (approval) {
+						const note = await this.app.vault.cachedRead(file);
+						const marked = markUnavailable(note);
+						if (marked !== note) this.stageChange(job, { kind: 'edit', path: file.path, content: marked });
+						return;
+					}
+					this.markSelfWrite(file.path);
+					await this.app.vault.process(file, markUnavailable);
+				},
+			});
+			return transcriptNote(result, approval);
+		} catch (error) {
+			console.warn('[ai-scheduler] YouTube transcript step failed', error);
+			return '';
+		}
 	}
 
 	/** Applies an approved change. */

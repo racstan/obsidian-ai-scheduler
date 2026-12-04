@@ -6,6 +6,7 @@ import './util.test';
 import './settings.test';
 import './changelog.test';
 import './backends.test';
+import './youtube.test';
 import './notes.test';
 import './prompts.test';
 import './ics.test';

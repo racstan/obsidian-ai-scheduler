@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS: AISettings = {
 	dashboardLocation: 'sidebar',
 	drafts: {},
 	approvalMode: true,
+	copilotPlus: false,
+	copilotYoutubeTranscripts: false,
 	calendarRunDays: 14,
 	googleShowRuns: false,
 	googleCalendars: [],
@@ -314,6 +316,9 @@ export function parseStoredData(data: Record<string, unknown> | null | undefined
 	settings.drafts = normalizeDrafts(settings.drafts);
 	// On unless the user turned it off.
 	settings.approvalMode = settings.approvalMode !== false;
+	// Off unless the user turned them on.
+	settings.copilotPlus = settings.copilotPlus === true;
+	settings.copilotYoutubeTranscripts = settings.copilotYoutubeTranscripts === true;
 	const rawRunDays = Number(settings.calendarRunDays);
 	settings.calendarRunDays = Number.isInteger(rawRunDays) && rawRunDays >= 1 && rawRunDays <= 60 ? rawRunDays : DEFAULT_SETTINGS.calendarRunDays;
 	const calendarIds = (value: unknown) => Array.isArray(value) ? [...new Set(value.filter((entry): entry is string => typeof entry === 'string' && !!entry))].slice(0, 50) : [];

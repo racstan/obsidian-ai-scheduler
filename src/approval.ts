@@ -40,19 +40,44 @@ export const APPROVAL_INSTRUCTION = [
 	'<ai-scheduler-edit path="Folder/Note.md">',
 	'the complete new content of the note',
 	'</ai-scheduler-edit>',
+	'To add text to the end of a note (or under one of its headings) without rewriting it, use an append block instead; this is better for long notes:',
+	'<ai-scheduler-append path="Folder/Note.md" heading="Optional heading">',
+	'the text to add',
+	'</ai-scheduler-append>',
 	'Everything outside these blocks is saved as your result as usual.',
 ].join('\n');
 
 const EDIT_PATTERN = /<ai-scheduler-edit\s+path\s*=\s*"([^"]+)"\s*>\n?([\s\S]*?)\n?<\/ai-scheduler-edit>/gi;
 
-/** Splits a reply into the AI's proposed edits and the rest of the reply. */
-export function extractEdits(reply: string): { edits: Array<{ path: string; content: string }>; rest: string } {
+const APPEND_PATTERN = /<ai-scheduler-append\s+([^>]*?)>\n?([\s\S]*?)\n?<\/ai-scheduler-append>/gi;
+
+function attribute(attributes: string, name: string): string | undefined {
+	const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*"([^"]*)"`, 'i').exec(attributes);
+	return match ? match[1].trim() : undefined;
+}
+
+/** Splits a reply into the AI's proposed edits and appends, and the rest of the reply. */
+export function extractEdits(reply: string): {
+	edits: Array<{ path: string; content: string }>;
+	appends: Array<{ path: string; content: string; heading?: string }>;
+	rest: string;
+} {
 	const edits: Array<{ path: string; content: string }> = [];
-	const rest = String(reply || '').replace(new RegExp(EDIT_PATTERN.source, 'gi'), (_match: string, path: string, content: string) => {
-		edits.push({ path: path.trim(), content });
-		return '';
-	}).replace(/\n{3,}/g, '\n\n').trim();
-	return { edits, rest };
+	const appends: Array<{ path: string; content: string; heading?: string }> = [];
+	const rest = String(reply || '')
+		.replace(new RegExp(EDIT_PATTERN.source, 'gi'), (_match: string, path: string, content: string) => {
+			edits.push({ path: path.trim(), content });
+			return '';
+		})
+		.replace(new RegExp(APPEND_PATTERN.source, 'gi'), (match: string, attributes: string, content: string) => {
+			const path = attribute(attributes, 'path');
+			if (!path) return match;
+			const heading = attribute(attributes, 'heading');
+			appends.push({ path, content, ...(heading ? { heading } : {}) });
+			return '';
+		})
+		.replace(/\n{3,}/g, '\n\n').trim();
+	return { edits, appends, rest };
 }
 
 /**
