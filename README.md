@@ -144,7 +144,7 @@ AI Scheduler needs one of these backends installed and working first. Install it
 
 Then in **Settings → AI Scheduler**, which has five tabs:
 
-1. **General**: pick your **AI backend** (Claudian, Oh My Claudian or Copilot) and choose models for planning, scheduled tasks and reviews. This tab also has pausing, quiet hours and notifications.
+1. **General**: pick your **AI backend** (Claudian, Oh My Claudian or Copilot) and choose models for planning, scheduled tasks and reviews. This tab also has pausing, quiet hours and notifications. With Copilot and a Copilot Plus licence, you can send tasks in Plus mode and have YouTube transcripts added to video notes before a task runs.
 2. **Tasks & results** (optional): where results go, approval mode, the activity log, and **Schedule notes** to mirror tasks as vault Markdown files.
 3. **Reviews** (optional): enable **Periodic AI review**, choose its cadence and time, and pick a review folder.
 4. **Calendars** (optional): the calendar file export and the calendar add-ons (beta).

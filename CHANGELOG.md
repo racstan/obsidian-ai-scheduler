@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 If AI Scheduler is useful to you, you can support its continued development at [buymeacoffee.com/rachitasthana](https://buymeacoffee.com/rachitasthana).
 
+## [2.3.0] - 2026-12-04
+
+### Added
+- **Copilot Plus mode** ([#11](https://github.com/racstan/obsidian-ai-scheduler/issues/11)): the setting *Send tasks in plus mode* (Settings → General, Copilot backend, off by default) sends tasks as Copilot Plus messages and passes the links typed in a task to Copilot, so it can read those web pages and YouTube videos. Needs a Copilot Plus licence.
+- **YouTube transcripts for video notes** ([#11](https://github.com/racstan/obsidian-ai-scheduler/issues/11)): with Plus mode on, *Fetch YouTube transcripts for notes in a task* adds the transcript to notes in a task's context that have a YouTube `url` property and no transcript yet, as a folded `> [!quote]- Transcript` callout, before the AI runs. Videos without captions get `transcript: "unavailable"` in their frontmatter so they are skipped next time. With approval mode on, these changes wait for your approval. Up to 10 videos per run.
+- In approval mode the AI can propose **additions** to a note in `<ai-scheduler-append>` blocks (at the end, or under a heading) instead of rewriting the whole note, so long additions are no longer cut off.
+
+### Contributors
+- [@racstan](https://github.com/racstan)
+- [@sidneyer](https://github.com/sidneyer) (reported the Copilot Plus and long-transcript problems and proposed the fix, with a working patch, [#11](https://github.com/racstan/obsidian-ai-scheduler/issues/11))
+
+Thank you, @sidneyer, for the detailed report and the patch this release is built on.
+
 ## [2.2.1] - 2026-10-24
 
 ### Added

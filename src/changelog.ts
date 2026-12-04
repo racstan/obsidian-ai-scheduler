@@ -31,6 +31,32 @@ export const MAINTAINER: Contributor = {
 
 export const CHANGELOG_DATA: ReleaseChangelog[] = [
 	{
+		version: '2.3.0',
+		date: '2026-12-04',
+		title: 'Copilot Plus Mode & YouTube Transcripts',
+		highlights: [
+			'Copilot Plus mode: tasks can be sent as Copilot Plus messages, so Copilot reads the web pages and YouTube videos linked in a task.',
+			'YouTube transcripts: video notes in a task get their transcript added before the AI runs.',
+			'Thank you to sidneyer for reporting this and proposing the fix with a working patch (#11).',
+		],
+		added: [
+			'"Send tasks in plus mode" (Settings → General, Copilot backend, off by default): tasks are sent as Copilot Plus messages and the links typed in a task are passed to Copilot. Needs a Copilot Plus licence.',
+			'"Fetch YouTube transcripts for notes in a task": notes in a task\'s context with a YouTube url property and no transcript get the transcript as a folded callout before the AI runs; videos without captions are marked transcript: unavailable. With approval mode on, these changes wait for your approval. Up to 10 per run.',
+			'In approval mode the AI can propose additions to a note in <ai-scheduler-append> blocks (at the end, or under a heading) instead of rewriting the whole note, so long additions are no longer cut off.',
+		],
+		changed: [],
+		fixed: [],
+		contributors: [
+			MAINTAINER,
+			{
+				name: 'sidneyer',
+				username: 'sidneyer',
+				url: 'https://github.com/sidneyer',
+				role: 'Reported the Copilot Plus and long-transcript problems and proposed the fix with a working patch (#11)',
+			},
+		],
+	},
+	{
 		version: '2.2.1',
 		date: '2026-10-24',
 		title: 'Dashboard in the Sidebar',
